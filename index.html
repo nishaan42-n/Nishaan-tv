@@ -1,0 +1,351 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LIVE TV</title>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #080808;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+header {
+  padding: 20px;
+  background: #171717;
+  font-size: 27px;
+  font-weight: bold;
+}
+
+.channels {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px;
+}
+
+button {
+  padding: 16px 25px;
+  font-size: 18px;
+  color: white;
+  background: #252525;
+  border: 2px solid #555;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+button:focus {
+  outline: 3px solid #00bfff;
+  background: #444;
+}
+
+#player {
+  width: 92%;
+  max-width: 1100px;
+  aspect-ratio: 16 / 9;
+  margin: 15px auto;
+  background: black;
+  position: relative;
+}
+
+#player video,
+#player iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: black;
+}
+
+#player:fullscreen {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  aspect-ratio: auto;
+  margin: 0;
+}
+
+#player:fullscreen video,
+#player:fullscreen iframe {
+  width: 100%;
+  height: 100%;
+}
+
+#status {
+  padding: 10px;
+  color: #ccc;
+}
+
+.help {
+  padding: 15px;
+  color: #999;
+}
+</style>
+</head>
+
+<body>
+
+<header>LIVE TV</header>
+
+<div class="channels">
+  <button onclick="playChannel(1)">1 - Zee Bangla</button>
+  <button onclick="playChannel(2)">2 - Star Jalsha</button>
+  <button onclick="playChannel(3)">3 - ABP Ananda</button>
+  <button onclick="playChannel(4)">4 - ABP Ananda</button>
+</div>
+
+<div id="player">
+
+  <video
+    id="video"
+    controls
+    playsinline>
+  </video>
+
+  <iframe
+    id="youtube"
+    style="display:none"
+    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+    allowfullscreen
+    referrerpolicy="strict-origin-when-cross-origin">
+  </iframe>
+
+</div>
+
+<div id="status">
+  Select a channel using your remote.
+</div>
+
+<div class="help">
+  1 = Zee Bangla | 2 = Star Jalsha<br>
+  3 = ABP Ananda | 4 = ABP Ananda<br>
+  Press 0 twice to maximize or minimize video.
+</div>
+
+<script>
+
+const channels = {
+
+  1: {
+    name: "Zee Bangla",
+    type: "hls",
+    url: "https://d1rc86nwwc9fag.cloudfront.net/260723/smil:zeebangla.smil/chunklist_b2628000.m3u8"
+  },
+
+  2: {
+    name: "Star Jalsha",
+    type: "hls",
+    url: "https://da86m1sqpm3o0.cloudfront.net/28072023/smil:starjalsha.smil/chunklist_b1928000.m3u8"
+  },
+
+  3: {
+    name: "ABP Ananda",
+    type: "youtube",
+    url: "https://www.youtube.com/embed/RIzg41yUJ_4"
+  },
+
+  4: {
+    name: "ABP Ananda",
+    type: "youtube",
+    url: "https://www.youtube.com/embed/RIzg41yUJ_4"
+  }
+
+};
+
+const video = document.getElementById("video");
+const youtube = document.getElementById("youtube");
+const player = document.getElementById("player");
+const statusText = document.getElementById("status");
+
+let hls = null;
+let lastZeroTime = 0;
+
+
+// Stop previous channel
+function stopPlayer() {
+
+  if (hls) {
+    hls.destroy();
+    hls = null;
+  }
+
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+
+  youtube.src = "";
+
+  youtube.style.display = "none";
+  video.style.display = "block";
+
+}
+
+
+// Play selected channel
+function playChannel(number) {
+
+  const channel = channels[number];
+
+  if (!channel) return;
+
+  stopPlayer();
+
+  statusText.textContent = "Opening " + channel.name + "...";
+
+
+  // YouTube embedded player
+  if (channel.type === "youtube") {
+
+    video.style.display = "none";
+    youtube.style.display = "block";
+
+    const videoId = "RIzg41yUJ_4";
+
+    const origin = window.location.origin;
+
+    youtube.src =
+      "https://www.youtube.com/embed/" +
+      videoId +
+      "?autoplay=1" +
+      "&playsinline=1" +
+      "&rel=0" +
+      "&enablejsapi=1" +
+      "&origin=" +
+      encodeURIComponent(origin);
+
+    statusText.textContent = "Now playing: " + channel.name;
+
+    return;
+  }
+
+
+  // HLS channel playback
+  if (Hls.isSupported()) {
+
+    hls = new Hls();
+
+    hls.loadSource(channel.url);
+
+    hls.attachMedia(video);
+
+    hls.on(Hls.Events.MANIFEST_PARSED, function() {
+
+      video.play().catch(() => {
+
+        statusText.textContent =
+          "Press Play to start " + channel.name;
+
+      });
+
+    });
+
+    hls.on(Hls.Events.ERROR, function(event, data) {
+
+      if (data.fatal) {
+
+        statusText.textContent =
+          channel.name + " stream unavailable or blocked.";
+
+      }
+
+    });
+
+  } else if (
+    video.canPlayType("application/vnd.apple.mpegurl")
+  ) {
+
+    video.src = channel.url;
+
+    video.play().catch(() => {
+
+      statusText.textContent =
+        "Press Play to start " + channel.name;
+
+    });
+
+  } else {
+
+    statusText.textContent =
+      "HLS playback is not supported by this browser.";
+
+  }
+
+}
+
+
+// Fullscreen toggle
+function toggleFullscreen() {
+
+  if (document.fullscreenElement) {
+
+    document.exitFullscreen().catch(() => {});
+
+  } else if (player.requestFullscreen) {
+
+    player.requestFullscreen().catch(() => {
+
+      statusText.textContent =
+        "Fullscreen is not supported by this browser.";
+
+    });
+
+  }
+
+}
+
+
+// Google TV remote controls
+document.addEventListener("keydown", function(event) {
+
+  const key = event.key;
+
+  // Channel shortcuts
+  if (key >= "1" && key <= "4") {
+
+    event.preventDefault();
+
+    playChannel(Number(key));
+
+    return;
+
+  }
+
+
+  // Double-zero fullscreen
+  if (key === "0") {
+
+    event.preventDefault();
+
+    const now = Date.now();
+
+    if (now - lastZeroTime < 700) {
+
+      toggleFullscreen();
+
+      lastZeroTime = 0;
+
+    } else {
+
+      lastZeroTime = now;
+
+    }
+
+  }
+
+});
+
+</script>
+
+</body>
+</html>
