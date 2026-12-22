@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="strict-origin-when-cross-origin">
+
 <title>LIVE TV</title>
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
@@ -58,6 +59,7 @@ button:focus {
   aspect-ratio: 16 / 9;
   margin: 15px auto;
   background: black;
+  position: relative;
 }
 
 #player video,
@@ -66,6 +68,10 @@ button:focus {
   height: 100%;
   border: none;
   background: black;
+}
+
+#player iframe {
+  pointer-events: none;
 }
 
 #player:fullscreen {
@@ -94,7 +100,7 @@ button:focus {
 </style>
 </head>
 
-<body>
+<body tabindex="-1">
 
 <header>LIVE TV</header>
 
@@ -106,18 +112,23 @@ button:focus {
 </div>
 
 <div id="player">
+
   <video id="video" controls playsinline></video>
 
   <iframe
     id="youtube"
     style="display:none"
+    tabindex="-1"
     allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
     allowfullscreen
     referrerpolicy="strict-origin-when-cross-origin">
   </iframe>
+
 </div>
 
-<div id="status">Press 1, 2, 3 or 4 on your remote.</div>
+<div id="status">
+  Select a channel using your remote.
+</div>
 
 <div class="help">
   1 = Zee Bangla | 2 = Star Jalsha<br>
@@ -126,6 +137,9 @@ button:focus {
 </div>
 
 <script>
+
+// CHANNEL INFORMATION
+
 const channels = {
   1: {
     name: "Zee Bangla",
@@ -160,7 +174,11 @@ const statusText = document.getElementById("status");
 let hls = null;
 let lastZeroTime = 0;
 
+
+// STOP PREVIOUS CHANNEL
+
 function stopPlayer() {
+
   if (hls) {
     hls.destroy();
     hls = null;
@@ -171,104 +189,202 @@ function stopPlayer() {
   video.load();
 
   youtube.src = "";
+
   youtube.style.display = "none";
   video.style.display = "block";
 }
 
+
+// PLAY CHANNEL
+
 function playChannel(number) {
+
   const channel = channels[number];
+
   if (!channel) return;
 
   stopPlayer();
 
   statusText.textContent = "Opening " + channel.name + "...";
 
-  // YouTube live: reload the embed on every key press
+  // YOUTUBE LIVE STREAM
+
   if (channel.type === "youtube") {
+
     video.style.display = "none";
     youtube.style.display = "block";
 
     const embedURL =
       "https://www.youtube.com/embed/" +
       channel.videoId +
-      "?autoplay=1&playsinline=1&rel=0";
+      "?autoplay=1" +
+      "&playsinline=1" +
+      "&rel=0";
 
-    // Fresh player session each time channel 3 or 4 is selected
+    // Reload the YouTube player on every selection
     youtube.src = embedURL;
 
-    statusText.textContent =
-      "Now playing: " + channel.name;
+    statusText.textContent = "Now playing: " + channel.name;
+
+    document.body.focus();
 
     return;
   }
 
-  // HLS playback
+
+  // HLS STREAMS
+
   if (Hls.isSupported()) {
+
     hls = new Hls();
+
     hls.loadSource(channel.url);
     hls.attachMedia(video);
 
     hls.on(Hls.Events.MANIFEST_PARSED, function() {
-      video.play().catch(() => {
+
+      video.play().catch(function() {
         statusText.textContent =
           "Press Play to start " + channel.name;
       });
+
     });
 
     hls.on(Hls.Events.ERROR, function(event, data) {
+
       if (data.fatal) {
         statusText.textContent =
           channel.name + " stream unavailable or blocked.";
       }
+
     });
 
   } else if (
     video.canPlayType("application/vnd.apple.mpegurl")
   ) {
+
     video.src = channel.url;
-    video.play().catch(() => {
+
+    video.play().catch(function() {
       statusText.textContent =
         "Press Play to start " + channel.name;
     });
+
   } else {
+
     statusText.textContent =
       "HLS playback is not supported.";
+
   }
+
+  document.body.focus();
 }
+
+
+// FULLSCREEN
 
 function toggleFullscreen() {
+
   if (document.fullscreenElement) {
-    document.exitFullscreen().catch(() => {});
+
+    document.exitFullscreen().catch(function() {});
+
   } else if (player.requestFullscreen) {
-    player.requestFullscreen().catch(() => {
+
+    player.requestFullscreen().catch(function() {
       statusText.textContent =
-        "Fullscreen is not supported.";
+        "Fullscreen is not supported by this browser.";
     });
+
+  } else {
+
+    statusText.textContent =
+      "Fullscreen is not supported by this browser.";
+
   }
 }
 
-document.addEventListener("keydown", function(event) {
+
+// IDENTIFY REMOTE NUMBER KEYS
+
+function getRemoteNumber(event) {
+
   const key = event.key;
 
-  if (key >= "1" && key <= "4") {
-    event.preventDefault();
-    playChannel(Number(key));
+  if (["1", "2", "3", "4", "0"].includes(key)) {
+    return Number(key);
+  }
+
+  // Number pad keys
+  if (event.code && event.code.startsWith("Numpad")) {
+    const value = Number(event.code.replace("Numpad", ""));
+    if ([0, 1, 2, 3, 4].includes(value)) return value;
+  }
+
+  // Standard keyboard and Android TV key codes
+  const code = event.keyCode || event.which;
+
+  if (code >= 48 && code <= 52) {
+    return code - 48;
+  }
+
+  if (code >= 96 && code <= 100) {
+    return code - 96;
+  }
+
+  return null;
+}
+
+
+// REMOTE CONTROL LISTENER
+
+document.addEventListener("keydown", function(event) {
+
+  if (event.repeat) return;
+
+  const number = getRemoteNumber(event);
+
+  if (number === null) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+
+  // CHANNEL SWITCHING
+  if (number >= 1 && number <= 4) {
+
+    playChannel(number);
+    lastZeroTime = 0;
+
     return;
   }
 
-  if (key === "0") {
-    event.preventDefault();
+  // DOUBLE ZERO FULLSCREEN
+  if (number === 0) {
 
-    const now = Date.now();
+    const currentTime = Date.now();
 
-    if (now - lastZeroTime < 700) {
+    if (
+      lastZeroTime !== 0 &&
+      currentTime - lastZeroTime < 800
+    ) {
+
       toggleFullscreen();
       lastZeroTime = 0;
+
     } else {
-      lastZeroTime = now;
+
+      lastZeroTime = currentTime;
+
     }
+
   }
-});
+
+}, true);
+
+
+// BUTTONS ALSO WORK
+// The buttons call playChannel() directly.
+
 </script>
 
 </body>
