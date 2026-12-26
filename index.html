@@ -109,6 +109,7 @@ button:focus {
   <button onclick="playChannel(2)">2 - Star Jalsha</button>
   <button onclick="playChannel(3)">3 - ABP Ananda</button>
   <button onclick="playChannel(4)">4 - ABP Ananda</button>
+  <button onclick="playChannel(5)">5 - Laktaka Lokilab</button>
 </div>
 
 <div id="player">
@@ -133,6 +134,7 @@ button:focus {
 <div class="help">
   1 = Zee Bangla | 2 = Star Jalsha<br>
   3 = ABP Ananda | 4 = ABP Ananda<br>
+  5 = Laktaka Lokilab<br>
   Press 0 twice to maximize or minimize.
 </div>
 
@@ -163,6 +165,12 @@ const channels = {
     name: "ABP Ananda",
     type: "youtube",
     videoId: "_nroX2fX72U"
+  },
+
+  5: {
+    name: "Laktaka Lokilab",
+    type: "youtube",
+    videoId: "UDxiED0kchY"
   }
 };
 
@@ -207,7 +215,7 @@ function playChannel(number) {
 
   statusText.textContent = "Opening " + channel.name + "...";
 
-  // YOUTUBE LIVE STREAM
+  // YOUTUBE STREAMS
 
   if (channel.type === "youtube") {
 
@@ -221,7 +229,7 @@ function playChannel(number) {
       "&playsinline=1" +
       "&rel=0";
 
-    // Reload the YouTube player on every selection
+    // Reload the YouTube player every time the channel is selected
     youtube.src = embedURL;
 
     statusText.textContent = "Now playing: " + channel.name;
@@ -311,24 +319,27 @@ function getRemoteNumber(event) {
 
   const key = event.key;
 
-  if (["1", "2", "3", "4", "0"].includes(key)) {
+  if (["0", "1", "2", "3", "4", "5"].includes(key)) {
     return Number(key);
   }
 
   // Number pad keys
   if (event.code && event.code.startsWith("Numpad")) {
     const value = Number(event.code.replace("Numpad", ""));
-    if ([0, 1, 2, 3, 4].includes(value)) return value;
+
+    if ([0, 1, 2, 3, 4, 5].includes(value)) {
+      return value;
+    }
   }
 
   // Standard keyboard and Android TV key codes
   const code = event.keyCode || event.which;
 
-  if (code >= 48 && code <= 52) {
+  if (code >= 48 && code <= 53) {
     return code - 48;
   }
 
-  if (code >= 96 && code <= 100) {
+  if (code >= 96 && code <= 101) {
     return code - 96;
   }
 
@@ -350,7 +361,7 @@ document.addEventListener("keydown", function(event) {
   event.stopPropagation();
 
   // CHANNEL SWITCHING
-  if (number >= 1 && number <= 4) {
+  if (number >= 1 && number <= 5) {
 
     playChannel(number);
     lastZeroTime = 0;
